@@ -87,8 +87,8 @@ namespace Payback
         public static Random slots = new Random();
         public static string CharName;
         public static int DaysLeft = 14;
-        public static int Day = 1;
-        public static int WeekDay = Day - 1;
+        public static int Day = 7;// daycounter starts at -1 so that when DayCounter() is called at start of game it becomes Day 0 (first day)
+        public static int weekDay = Day - 1;
         public static double Debt = 10000;
         public static double Money = 0;
         public static double BankBal = 25.45;
@@ -135,8 +135,8 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             Console.ForegroundColor = ConsoleColor.DarkRed;
             Console.WriteLine("\r\n\r\n/██████╗//█████╗/███╗///███╗███████╗/////██████╗/██╗///██╗███████╗██████╗/\r\n██╔════╝/██╔══██╗████╗/████║██╔════╝////██╔═══██╗██║///██║██╔════╝██╔══██╗\r\n██║//███╗███████║██╔████╔██║█████╗//////██║///██║██║///██║█████╗//██████╔╝\r\n██║///██║██╔══██║██║╚██╔╝██║██╔══╝//////██║///██║╚██╗/██╔╝██╔══╝//██╔══██╗\r\n╚██████╔╝██║//██║██║/╚═╝/██║███████╗////╚██████╔╝/╚████╔╝/███████╗██║//██║\r\n/╚═════╝/╚═╝//╚═╝╚═╝/////╚═╝╚══════╝/////╚═════╝///╚═══╝//╚══════╝╚═╝//╚═╝\r\n//////////////////////////////////////////////////////////////////////////\r\n██╗///██╗/██████╗/██╗///██╗////██╗//////██████╗/███████╗███████╗////██╗///\r\n╚██╗/██╔╝██╔═══██╗██║///██║////██║/////██╔═══██╗██╔════╝██╔════╝////██║///\r\n/╚████╔╝/██║///██║██║///██║////██║/////██║///██║███████╗█████╗//////██║///\r\n//╚██╔╝//██║///██║██║///██║////██║/////██║///██║╚════██║██╔══╝//////╚═╝///\r\n///██║///╚██████╔╝╚██████╔╝////███████╗╚██████╔╝███████║███████╗////██╗///\r\n///╚═╝////╚═════╝//╚═════╝/////╚══════╝/╚═════╝/╚══════╝╚══════╝////╚═╝///\r\n\r\n");
             Console.ForegroundColor = ConsoleColor.Gray;
-            Console.WriteLine("\n\n", ending);
-            Console.WriteLine($"It was Day {14 - DaysLeft + 1} and you still had £{Debt} to pay off");
+            Console.WriteLine("\n\n" + ending + "\n\n");
+            Console.WriteLine($"It was Day {Day} and you still had £{Debt} to pay off");
             Console.ReadKey();
         }
         // --------------------------- GAME TITLE SCREEN -------------------------------- \\
@@ -185,7 +185,10 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
         // --------------------------- DAYS LEFT, DAY OF WEEK, DEBT TO EARN & END OF DAY SCRIPT -------------------------------- \\
         static void DayCounter()
         {
-            Console.WriteLine($"Day {14 - DaysLeft + 1}\n{DayOfTheWeek[14 - DaysLeft]}\nyou have {DaysLeft} Days left to earn £{Debt}");
+            Day += 1;
+            weekDay = Day - 1;
+            Console.WriteLine($"Day {Day}\n{DayOfTheWeek[weekDay]}\nyou have {DaysLeft} Days left to earn £{Debt}");
+
             Console.ReadKey();
         }
         static void EndOfDay()
@@ -594,11 +597,37 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             switch (pawnchoice)
             {
                 case "a":
-                    Console.WriteLine("What would you like to sell? (type 'list' to see your inventory)");
+                    Console.WriteLine("What would you like to sell? (type 'list' to see your inventory or 'all' to sell everything)");
                     string sellitem = Console.ReadLine();
                     if (sellitem == "list")
                     {
                         Inventory("listinv");
+                        Console.ReadKey();
+                        PawnShop();
+                    }
+                    if (sellitem == "all")
+                    {
+                        List<string> itemsToRemove = new List<string>();
+                        foreach (var item in inventory)
+                        {
+                            if (itemSellValues.TryGetValue(item.Key, out int unitPrice))
+                            {
+                                int sellprice = item.Value * unitPrice;
+                                Money += sellprice;
+                                Console.WriteLine($"Sold {item.Value}x {item.Key} for £{sellprice}.");
+                                itemsToRemove.Add(item.Key); // Mark item for removal
+                            }
+                            else
+                            {
+                                Console.WriteLine($"The pawn shop doesn't recognize \"{item.Key}\" and won't buy it.");
+                            }
+                        }
+                        // Remove sold items from inventory
+                        foreach (var itemName in itemsToRemove)
+                        {
+                            inventory.Remove(itemName);
+                        }
+                        Console.WriteLine($"You now have £{Money}.");
                         Console.ReadKey();
                         PawnShop();
                     }
@@ -773,7 +802,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             switch (Where2Go)
             {
                 case "a":
-                    if (DayOfTheWeek[WeekDay] == "Saturday" || DayOfTheWeek[WeekDay] == "Sunday")
+                    if (DayOfTheWeek[weekDay] == "Saturday" || DayOfTheWeek[weekDay] == "Sunday")
                     {
                         Console.WriteLine("You walk over to the employment agency only to see that it is closed on Weekends");
                         Console.ReadKey();
@@ -821,7 +850,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                     JunkYard();
                     break;
                 case "g":
-                    if (DayOfTheWeek[WeekDay] == "wednesday")
+                    if (DayOfTheWeek[weekDay] == "wednesday")
                     {
                         Console.WriteLine("You walk over to the train station, *Purchase express ticket to scotland (Y/N)*");
                         string trainchoice = Console.ReadLine().ToLower();
@@ -882,8 +911,6 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                 CharacterCreator();
                 Console.Clear();
                 StartScene();
-                Console.Clear();
-                DayCounter();
                 Console.Clear();
                 DayCounter();
                 MainChoiceMenu();
