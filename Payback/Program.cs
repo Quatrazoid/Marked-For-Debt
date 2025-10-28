@@ -31,20 +31,58 @@ namespace Payback
             }
         }
 
+        public static int _RouletteSpinsPerDay = 15;
+
+        public static int RouletteActions
+        {
+            get => _RouletteSpinsPerDay;
+            set
+            {
+                _RouletteSpinsPerDay = value;
+                if (_RouletteSpinsPerDay <= 0)
+                {
+                    EndOfDay();
+                }
+            }
+        }
+
+        public static int _SlotsPerDay = 30;
+
+        public static int SlotsActions
+        {
+            get => _SlotsPerDay;
+            set
+            {
+                _SlotsPerDay = value;
+                if (_SlotsPerDay <= 0)
+                {
+                    EndOfDay();
+                }
+            }
+        }
+
         public static bool Explored = false;
         public static int DayStartedDOCUMENTS;
         public static int DayStartedID;
         public static bool CookingID = false;
         public static bool CookingDOCUMENTS = false;
-        public static string ending;
-        public static Dictionary<string, int> inventory = new Dictionary<string, int>();
+        // Make inventory case-insensitive so player input matches stored keys regardless of casing
+        public static Dictionary<string, int> inventory = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        // Centralized dictionary of sell values for all game items (case-insensitive)
+        public static Dictionary<string, int> itemSellValues = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            {"Gold Coin", 50},
+            {"Sacrifical Dagger", 200},
+            {"Zealot John's Pendant", 500},
+            // Add new items and prices here as you expand the game
+        };
+
         public static Random slots = new Random();
         public static string CharName;
         public static int DaysLeft = 14;
-        public static int RouletteSpinsPerDay = 15;
-        public static int SlotsPerDay = 30;
-        public static int Day = 5;
-        public static int WeekDay = Day-1;
+        public static int Day = 1;
+        public static int WeekDay = Day - 1;
         public static double Debt = 10000;
         public static double Money = 0;
         public static double BankBal = 25.45;
@@ -68,7 +106,7 @@ namespace Payback
         // --------------------------- SCENE AT START OF GAME -------------------------------- \\
         static void StartScene()
         {
-            Console.WriteLine("⠀⡐⢀⠀⠐⠄⢐⠐⡀⡂⢐⠀⢀⢂⠐⡀⠢⠐⡀⢂⠈⠀⠂⠐⠀⠐⠀⠂⠀⠂⠀⠂⠀⠂⠐⠀⠂⠐⠀⠂⠐⠀⠂⠐⠀⠐⠀⠐⠀⠂⠐⠀⠂⠐⠀⠂⠀⠂⠀⠂⠀⠀⠠⠀⠄⠠⠀⠄⢀⠠⠀⠠⠠⠐⠠⠀⠠⠀⠄⢐\r\n⠠⠐⡀⠠⢈⠂⠐⡀⢂⢐⠠⠀⢀⠂⡐⠠⠑⡐⢀⠂⠌⠠⠐⡀⢐⠠⠀⢂⠀⡂⢀⠂⡐⠠⠀⠂⠠⠐⡐⡐⠠⡀⢂⠠⠀⢂⠀⡂⠠⠀⠄⠠⠀⠄⠠⠀⠄⠂⠠⠐⠀⠂⢁⠐⠀⠂⢁⠠⠀⡐⠀⠂⠠⠈⢐⠀⠂⢁⠐⠠\r\n⢀⠐⡀⠀⠐⠄⠨⠀⡂⢐⠀⠂⠀⡂⠂⡁⠅⢐⠠⠈⡐⢈⢀⠂⡐⠀⠅⠂⡐⠀⠂⢐⠀⠊⠀⠡⢡⠡⠒⢈⠂⡐⠀⠀⠁⠐⢀⠂⡈⠄⠨⠀⠌⢀⠂⢈⠀⠅⠐⠈⡀⢁⠠⠀⡁⢈⠀⠠⠐⠀⠈⠄⠂⠨⢀⠀⢐⠀⢐⠈\r\n⠀⡐⢀⠈⠨⠀⠌⡐⢀⠂⠌⠀⠐⡀⠡⠐⠈⡀⠐⡀⢂⠠⠀⡂⠄⠡⠈⠄⠐⡈⢈⠀⠄⢅⣬⣪⣐⢀⠡⡀⠂⠀⡀⢐⢀⠡⠀⠐⠀⠄⢁⠐⢈⠀⠄⠠⠐⢀⠈⡀⠀⠄⠀⢂⠠⠀⠄⢁⠠⠈⠠⠈⡀⠅⠠⠀⠄⢈⠀⢐\r\n⢀⠐⡀⠀⠨⠀⢂⠂⡂⠨⠐⠀⠐⡀⠡⢀⠁⠄⢂⠐⠠⠀⡁⠠⠐⠈⠠⠈⠠⠐⠠⠀⡪⣣⢗⣷⣻⣗⣗⢬⢪⢢⠪⡐⢔⠀⠂⠈⠠⢈⠀⠄⠐⢀⠁⡐⢀⠂⠠⠀⠂⢈⠠⠀⠂⡀⠂⠠⠀⠐⢀⠁⠠⠐⠈⠀⡐⠀⠌⢀\r\n⠀⠄⠠⠐⠈⠄⢂⠐⠠⠁⡂⠐⠀⠂⡈⢀⠐⠠⠀⢂⠐⠀⠄⠂⠠⠁⠄⠁⠄⢁⠨⠐⣝⢼⡹⣕⢟⠮⡪⡪⡪⡪⠊⠄⠡⠀⠅⠀⠌⠀⠄⠐⠈⡀⠄⠄⡀⠂⡀⠂⠁⡀⠄⠈⠄⠠⠈⢀⠠⠁⠠⢈⠐⢀⠡⠀⠄⠈⠄⠂\r\n⠐⠈⡀⠀⠨⠀⡐⢈⠠⠁⠄⠠⠀⡁⠄⢀⠂⠐⠈⡀⠄⠂⠐⠀⠂⠐⠈⠠⠈⡀⠨⢌⢮⢪⡺⡮⣯⣫⣪⡪⣺⢪⠅⠕⢈⠠⢈⠀⠄⢁⠐⠀⡁⠀⠄⠂⠀⠂⡀⠐⠀⠠⠀⠡⠈⡀⠈⢀⠠⠐⠈⡀⠄⠠⢀⠀⠄⠁⠄⠡\r\n⠀⠂⡀⠈⢀⠁⠄⠂⠐⠈⠠⠀⠠⠀⡐⠀⠠⠁⠠⠀⠄⢐⢀⠡⢀⠅⠐⡀⠂⠠⠲⢕⢜⡕⠗⠓⠆⢇⠢⠑⠅⠡⠐⠈⠀⠐⠠⠀⠂⠠⠀⡁⢀⠂⡐⠈⡀⢁⠀⠠⠈⠠⠈⢀⠂⠠⠈⠀⡀⠄⠁⠠⠐⠀⠄⠀⠂⢁⠐⠐\r\n⡀⢁⠀⠠⠀⠄⠂⢈⢈⣠⢁⢀⢀⢁⠠⢈⠐⡈⢐⠁⠌⠠⠐⡈⡀⠂⡁⠠⠈⠄⢫⢣⢓⢆⡁⢌⠀⠀⢀⡶⠀⠀⢀⠀⠄⢈⠐⠈⠀⠅⢁⠀⠠⠀⠄⠂⠐⢀⠐⠀⠂⠁⠐⠀⠄⡁⠄⠂⢀⠐⠀⠂⠠⠁⠐⠀⠂⡀⠂⠁\r\n⠠⠀⠂⢀⠨⠀⡈⢐⠄⡯⡂⡂⠀⢀⠂⡇⣆⢎⢔⠠⡁⡂⢅⠔⡄⢅⢂⠌⠨⢀⠱⣫⡊⡳⢽⠢⡅⡮⡳⡏⠌⠐⡀⠄⠂⠐⡈⠀⠅⡈⠄⠨⢀⠈⠄⠅⡁⢂⠠⠈⠀⠀⢁⠅⢑⢹⠄⠐⠀⠄⢁⠐⢀⠁⡈⠀⡐⠀⠄⠡\r\n⠀⠠⠁⠀⢀⠂⡀⢌⢪⢚⡜⠄⠠⠀⠠⠑⡕⣽⣣⡇⡗⡜⡦⡳⡘⢌⢎⢎⢎⠂⠄⠃⣇⢣⠂⢮⠏⠢⠯⠏⡊⠀⠠⠨⠀⢂⠐⢈⢐⠠⠨⢐⠐⢈⠀⢂⠐⢀⠀⡀⠀⠀⡂⢌⠢⢸⠠⠁⠀⢐⠀⡐⠀⠄⠠⠀⠄⠂⠠⠁\r\n⠈⠐⡀⠈⡀⠄⢀⠰⣹⢨⢮⠡⠀⠂⠀⢁⠊⡪⡳⡡⠣⡑⢌⠎⢌⠢⡑⠌⠢⠡⢁⠂⢪⢪⢪⢎⡪⡺⠨⠀⠀⠈⠠⠀⠅⠂⢀⠂⢂⠨⠐⠠⢈⠠⠐⠀⢂⠐⠠⠀⠀⠐⢠⢱⠨⠰⠅⠂⠁⠠⠀⡐⠈⡀⠐⠀⠄⢈⠐⠈\r\n⠀⠁⠀⠁⠀⠄⠂⢨⡺⠬⡹⠀⠐⠀⠀⡀⡐⠈⢐⠈⡐⢈⠢⠑⠁⠂⠂⠁⠈⠀⠁⢀⠈⡆⡇⡇⠂⡠⠡⠑⠈⠀⠄⠐⢀⠡⠀⠌⠀⠄⠂⠂⠠⠀⠐⠈⢀⠠⠀⠀⠀⠐⢘⢜⠅⢅⢵⠁⠄⠀⡁⢀⠂⠠⠈⢀⠐⠀⠄⢈\r\n⠀⠐⠀⡀⠐⠀⠂⢸⠨⢱⠨⠐⠈⠀⠀⢀⠀⠁⠂⠀⠄⠀⡀⠠⠀⠂⠀⠄⠀⠈⠠⠀⠐⣿⡢⠪⡰⡱⣣⠳⡐⠅⡀⡂⠄⠂⠀⠀⠀⠀⠀⠀⠀⠀⠁⠈⠀⠀⠀⢀⠀⠈⠠⡃⡁⢐⠊⠄⢂⠠⠐⠀⠄⠁⠄⠀⡐⠀⠂⠠\r\n⠀⡈⠀⠀⢀⠁⡀⢸⠈⣐⠌⢀⠀⠁⢀⠐⢀⠁⢈⠀⠄⠂⠀⠄⠀⠀⠄⠀⠠⠈⡀⠄⠁⣿⣿⣮⡈⠏⠢⡁⢂⠅⠂⡠⢊⠄⠀⠀⠀⠀⠀⠀⡀⠄⠀⢀⠀⠄⠈⠀⠀⢀⠁⠆⠐⠨⠅⠁⠠⠀⠀⠂⢈⠀⠂⠀⠄⠂⠁⠐\r\n⠀⠠⠐⠈⠀⡀⠀⡐⡁⠔⠄⢀⠀⠀⠄⠐⠀⠄⠀⠄⠠⠐⠀⠄⠂⠀⢀⠀⠂⠠⠀⠠⢀⢹⣷⣿⣿⢶⠠⠠⠄⢄⢂⠢⠡⠀⠀⠀⠈⠀⠀⠁⠀⠀⠀⠀⠀⠀⡀⠀⠄⠀⠄⡃⠁⣐⠁⠀⠡⠀⢁⠈⠀⠄⠁⢀⠐⠀⡁⢈\r\n⠀⠄⠀⠀⠐⠀⠠⢐⠀⠭⠀⠀⠀⢀⠁⢈⠀⠂⠐⠀⠄⠀⠂⠠⠀⠀⡀⠀⠁⠀⠌⠀⠄⠨⣿⡗⠋⠀⠀⡂⠀⠀⠑⢌⠪⡀⠀⠄⠂⠀⠀⠀⠀⠀⠄⠈⠀⠂⠀⠀⡀⠀⡀⠨⠀⠢⠐⠈⠐⠈⢀⠀⠂⠐⠈⠀⠀⠄⠐⢀\r\n⠀⠠⠀⠁⢈⠀⠄⠐⡀⢨⠀⠀⡀⠂⠀⠄⠀⡁⠀⡁⢀⠈⢀⠂⠀⡀⠀⡈⢀⠁⠀⠂⡀⠂⢏⢠⡥⣌⡄⠄⠀⠠⠀⠌⡨⠂⠀⠀⠀⠀⠈⠀⠀⠁⠀⠠⠐⠀⠀⠄⠀⠀⠀⠀⠀⢍⠀⠀⠡⠐⠀⢀⠈⠄⠂⠈⠠⠐⠈⡀\r\n⠐⠀⠀⠄⠠⠀⠄⠐⠠⠐⡂⢀⠐⠈⠀⠄⠂⠀⠠⠀⡀⠄⠠⠐⠀⠀⠀⠄⢀⠀⡁⠠⠀⠐⣹⢿⠯⡳⠁⠀⡀⠈⠌⠨⡠⡁⢀⠐⠈⠀⠀⠁⠀⠈⢀⠠⠀⠐⠀⠀⠄⠁⠀⢀⠁⠀⠀⠠⠁⠐⠈⠀⠠⠐⢀⠐⢀⠐⠀⠐\r\n⢀⠐⠀⠀⠐⡀⠠⠀⠅⠨⠄⠄⠂⡀⠁⡀⠄⠈⠀⠄⠀⠠⠀⠂⠐⠈⠀⠀⠂⢀⠠⠀⠂⠀⢿⠝⡰⠁⠀⠂⠀⢀⠡⠡⣯⢇⠀⠀⢀⠠⠈⠀⠀⡈⠀⠀⠀⠄⠀⠄⠀⢀⠐⠀⠀⠀⠁⠀⡁⠐⠀⢁⠀⠠⠀⠠⠀⠄⠂⠁\r\n⠀⠀⢀⠈⠀⠄⠀⠠⢈⠠⠀⡀⠄⠀⠀⡀⠀⠐⠀⠀⠁⠄⠂⠈⠠⠐⠀⠁⡈⠀⡀⠄⠈⠀⠏⡢⣝⠀⡁⠄⠁⠀⠄⣹⣽⢅⠀⠐⠀⠀⡀⠄⠀⠀⣀⣐⠤⠀⠀⠀⢀⠀⠀⠀⠠⠈⠀⠄⠀⠄⠁⠠⠀⠅⢀⠂⠁⠠⠀⠐\r\n⠂⡀⠀⡀⠐⠀⡈⠄⠂⠀⠄⢀⠠⠀⠂⠀⠀⠀⢀⠈⢀⠠⠀⢁⠠⠀⠐⢀⠠⠀⠄⢀⠈⢀⢑⢮⡃⠠⠀⠄⠐⠀⠂⣷⣻⡠⠀⠀⠂⠁⠀⠀⢴⠹⢀⠂⠕⠀⠀⠂⠀⠀⠠⠈⢀⠐⠈⢀⠐⠀⡈⠠⠐⠈⠀⠈⠈⡀⠄⠀\r\n⡁⠄⠀⠀⠀⡁⠠⠐⠀⢁⠠⠀⢀⠠⠀⠀⡀⠂⠀⠀⠀⢀⠠⠀⠠⠀⠁⠀⡀⠄⠂⠀⡀⠄⢫⢳⡃⠀⠄⠀⠠⠀⢘⣾⡗⠕⡀⠁⡀⠐⠈⠀⠂⠀⠀⠀⠀⠀⠀⠀⠀⠐⠀⠂⠠⠐⠈⠀⠀⠄⠀⠀⠀⠐⠈⠀⢁⠀⠀⠀\r\n⠀⠄⢁⢀⠁⠄⠂⠐⠈⠀⠀⢀⠀⠀⠀⠄⠀⠀⠀⡀⠁⠀⠀⠠⠀⠐⠈⠀⠀⡀⠄⠂⠀⢀⢞⢹⠀⠁⠠⠈⢀⠠⢸⢷⢉⠄⣆⠀⢀⠀⠂⠀⠐⠈⠀⠀⠂⠀⠐⠀⠀⠂⠁⠐⢀⠐⢀⠈⠠⠀⠐⠈⠀⠂⠀⠂⠠⠈⠀⠐\r\n⠀⠀⠠⠀⠐⠀⠂⠐⠀⠈⠀⢀⠀⠀⠁⠀⠀⠀⠀⠀⢀⠈⠀⠠⠐⠀⠐⠈⠀⠀⡀⠠⠐⠐⡕⡷⠁⠈⠀⠄⢀⠀⣾⣻⢘⠌⡲⠀⠀⡀⠄⠀⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠂⠐⠀⠀⠀⡀⠄⠐⠀⠂⠀⠂⠐⠀⠐⠈⠀⠀\r\n⠈⠀⠂⠐⠈⢀⠂⠁⠠⠁⠐⠀⡀⠄⠂⠠⠀⣀⠄⠁⠀⢀⡰⣜⢽⠹⠹⠝⡝⡖⠠⢀⠀⠂⡀⠍⠀⠈⠀⠐⠀⠀⡃⢐⣀⢦⢫⠂⠁⠀⣀⢔⡴⡢⠠⡂⠈⠀⢀⣐⣀⣂⡠⠀⠂⠈⠀⡀⠠⠐⠀⠈⠀⠄⠂⠀⠀⠀⠐⠈\r\n⠐⠈⠀⠂⠁⡀⠄⠈⡀⠐⠈⠀⡀⠠⢠⣶⡟⠩⡉⢤⢲⢳⢙⠊⠙⠙⠝⡙⡒⠖⠈⡀⠌⡀⠄⣕⠠⠈⠀⠄⠂⢀⠐⠨⠠⠁⠄⣢⢺⠹⠘⢀⢦⢓⠙⡀⠡⠑⠑⡐⡨⡙⢽⡳⣄⠀⠁⠀⠀⢀⠀⠁⠀⠀⠀⠀⠐⠀⠠⠀\r\n⠂⠈⠀⠠⠀⢀⠀⠄⠀⢀⠁⠂⢀⠠⢻⡿⠠⠨⠐⢸⠱⠕⡕⠕⠑⠕⠲⠤⠤⢁⠐⠀⡂⢀⠘⠅⡀⠀⠄⠂⠀⠀⠌⡜⢌⢆⡞⡊⠄⡠⡢⠋⠐⢀⠱⠑⠁⡈⠐⠠⠑⢀⠈⡊⠘⠀⠀⠂⠈⠀⠀⠀⠂⠀⠁⠀⢀⠀⠠⠀\r\n⠀⠀⠄⠠⠀⠀⠀⢀⠠⠀⠀⠐⠀⠀⠑⠫⠐⠡⠂⠡⠍⠬⡐⠄⠂⠄⠅⠠⠈⢀⠠⠁⡀⢁⠉⡃⠀⠠⠀⠀⠂⠁⠈⠝⣒⠄⠎⡂⢱⠁⡂⠆⠑⠐⠀⠂⠁⠠⠈⠄⠁⠀⠠⠀⠈⠀⠐⠀⠀⠀⡀⠀⠀⠀⢀⠀⠀⠠⠀⠌\r\n⠈⠀⠂⢀⠂⠐⠐⠠⠀⠠⠀⡁⢀⠠⠀⡌⠠⢀⠠⠀⡁⠄⠠⠐⠈⢀⠀⡁⠄⠂⠂⠚⠒⠵⡓⡳⢝⢪⡋⡍⣊⠕⠗⡳⠲⠞⠦⠤⠬⡤⡭⣄⢁⠠⠐⠀⠠⠀⠄⠠⢀⠈⡀⠠⠀⠂⡀⠂⠐⡀⠄⠂⠁⠈⡀⠀⡁⠐⠈⠠\r\n⠀⡀⡀⡀⠠⠐⢀⢀⠀⢂⠠⠀⠄⠠⠱⣝⠔⠠⠀⠌⡐⡡⠨⠠⢈⠠⠀⠄⡀⠂⠐⢀⠁⠐⡀⠠⠀⠠⠀⠠⠀⠄⠄⠠⢀⠠⠀⡀⠁⡁⠅⠂⠢⠤⡢⡌⠄⠂⠐⠀⠄⠠⠐⢈⠈⢀⠀⠈⠀⠀⡀⠄⠈⠀⡀⠄⠀⡀⠂⠐\r\n⢢⡠⣠⡠⣐⢄⢄⢄⢄⢄⢄⢄⢄⢄⡑⡑⢌⢢⠠⡨⠠⡂⢅⠌⡄⢄⠌⡄⢄⠌⢄⠄⠄⠅⢎⢎⢂⠄⠄⢄⠠⣀⢌⣊⠢⡢⡑⠠⡐⠠⠠⡁⠅⡐⠠⠠⡐⢠⠠⠡⠠⡂⠌⢔⠨⡀⢄⠄⡅⢄⠄⡄⢄⠢⠠⡠⢠⠠⢄⠢\r\n⠁⠈⠐⠈⠈⠈⠈⠈⠈⠐⠁⠌⠐⠐⠈⠈⠄⠡⠈⠐⠁⠌⠠⠁⠌⠀⠁⠂⠁⠌⠐⠈⠌⠨⠐⠀⠂⠨⠈⠠⠁⠂⠁⠂⠁⠂⠈⠂⠂⠡⠁⠄⠡⠀⠅⠡⠐⠠⠈⠈⠐⠀⠑⠐⠐⠐⠐⠀⠂⠐⠐⠈⠠⠁⠅⠂⠁⠌⠐⠈\r\n⠀⠂⠀⠐⠀⠐⠀⠈⠀⠐⠀⠀⢀⠀⠠⠀⠀⠀⡀⠄⠀⠀⠀⠀⠀⠀⠂⠀⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠂⠀⠂⠀⠠⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⠀⠐⠀⠀⠀⠀⢀⠀⠠⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀⢀\r\n⠀⠀⠈⠀⠀⠀⠂⠈⠀⠀⡀⠈⠀⠀⠀⠀⠀⠁⠀⠀⠀⠈⠀⠈⠀⠀⡀⠀⠁⠀⠀⠀⠀⠂⠀⠈⠀⠈⠀⠀⠁⠀⠁⠀⠀⡀⠀⡀⠀⠀⠀⠂⠈⠀⠀⠂⠀⠂⠀⠀⡀⠀⠀⠀⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁⠀⠈⠀⠀");
+            Console.WriteLine("⠀⡐⢀⠀⠐⠄⢐⠐⡀⡂⢐⠀⢀⢂⠐⡀⠢⠐⡀⢂⠈⠀⠂⠐⠀⠐⠀⠂⠀⠂⠀⠂⠀⠂⠀⠂⠐⠀⠂⠐⠀⠂⠐⠀⠂⠐⠀⠐⠀⠐⠀⠂⠐⠀⠂⠐⠀⠂⠀⠂⠀⠂⠀⠀⠠⠀⠄⠠⠀⠄⢀⠠⠀⠠⠠⠐⠠⠀⠠⠀⠄⢐\r\n⠠⠐⡀⠠⢈⠂⠐⡀⢂⢐⠠⠀⢀⠂⡐⠠⠑⡐⢀⠂⠌⠠⠐⡀⢐⠠⠀⢂⠀⡂⢀⠂⡐⠠⠀⠂⠠⠐⡐⡐⠠⡀⢂⠠⠀⢂⠀⡂⠠⠀⠄⠠⠀⠄⠠⠀⠄⠂⠠⠐⠀⠂⢁⠐⠀⠂⢁⠠⠀⡐⠀⠂⠠⠈⢐⠀⠂⢁⠐⠠\r\n⢀⠐⡀⠀⠐⠄⠨⠀⡂⢐⠀⠂⠀⡂⠂⡁⠅⢐⠠⠈⡐⢈⢀⠂⡐⠀⠅⠂⡐⠀⠂⢐⠀⠊⠀⠡⢡⠡⠒⢈⠂⡐⠀⠀⠁⠐⢀⠂⡈⠄⠨⠀⠌⢀⠂⢈⠀⠅⠐⠈⡀⢁⠠⠀⡁⢈⠀⠠⠐⠀⠈⠄⠂⠨⢀⠀⢐⠀⢐⠈\r\n⠀⡐⢀⠈⠨⠀⠌⡐⢀⠂⠌⠀⠐⡀⠡⠐⠈⡀⠐⡀⢂⠠⠀⡂⠄⠡⠈⠄⠐⡈⢈⠀⠄⢅⣬⣪⣐⢀⠡⡀⠂⠀⡀⢐⢀⠡⠀⠐⠀⠄⢁⠐⢈⠀⠄⠠⠐⢀⠈⡀⠀⠄⠀⢂⠠⠀⠄⢁⠠⠈⠠⠈⡀⠅⠠⠀⠄⢈⠀⢐\r\n⢀⠐⡀⠀⠨⠀⢂⠂⡂⠨⠐⠀⠐⡀⠡⢀⠁⠄⢂⠐⠠⠀⡁⠠⠐⠈⠠⠈⠠⠐⠠⠀⡪⣣⢗⣷⣻⣗⣗⢬⢪⢢⠪⡐⢔⠀⠂⠈⠠⢈⠀⠄⠐⢀⠁⡐⢀⠂⠠⠀⠂⢈⠠⠀⠂⡀⠂⠠⠀⠐⢀⠁⠠⠐⠈⠀⡐⠀⠌⢀\r\n⠀⠄⠠⠐⠈⠄⢂⠐⠠⠁⡂⠐⠀⠂⡈⢀⠐⠠⠀⢂⠐⠀⠄⠂⠠⠁⠄⠁⠄⢁⠨⠐⣝⢼⡹⣕⢟⠮⡪⡪⡪⡪⠊⠄⠡⠀⠅⠀⠌⠀⠄⠐⠈⡀⠄⠄⡀⠂⡀⠂⠁⡀⠄⠈⠄⠠⠈⢀⠠⠁⠠⢈⠐⢀⠡⠀⠄⠈⠄⠂\r\n⠐⠈⡀⠀⠨⠀⡐⢈⠠⠁⠄⠠⠀⡁⠄⢀⠂⠐⠈⡀⠄⠂⠐⠀⠂⠐⠈⠠⠈⡀⠨⢌⢮⢪⡺⡮⣯⣫⣪⡪⣺⢪⠅⠕⢈⠠⢈⠀⠄⢁⠐⠀⡁⠀⠄⠂⠀⠂⡀⠐⠀⠠⠀⠡⠈⡀⠈⢀⠠⠐⠈⡀⠄⠠⢀⠀⠄⠁⠄⠡\r\n⠀⠂⡀⠈⢀⠁⠄⠂⠐⠈⠠⠀⠠⠀⡐⠀⠠⠁⠠⠀⠄⢐⢀⠡⢀⠅⠐⡀⠂⠠⠲⢕⢜⡕⠗⠓⠆⢇⠢⠑⠅⠡⠐⠈⠀⠐⠠⠀⠂⠠⠀⡁⢀⠂⡐⠈⡀⢁⠀⠠⠈⠠⠈⢀⠂⠠⠈⠀⡀⠄⠁⠠⠐⠀⠄⠀⠂⢁⠐⠐\r\n⡀⢁⠀⠠⠀⠄⠂⢈⢈⣠⢁⢀⢀⢁⠠⢈⠐⡈⢐⠁⠌⠠⠐⡈⡀⠂⡁⠠⠈⠄⢫⢣⢓⢆⡁⢌⠀⠀⢀⡶⠀⠀⢀⠀⠄⢈⠐⠈⠀⠅⢁⠀⠠⠀⠄⠂⠐⢀⠐⠀⠂⠁⠐⠀⠄⡁⠄⠂⢀⠐⠀⠂⠠⠁⠐⠀⠂⡀⠂⠁\r\n⠠⠀⠂⢀⠨⠀⡈⢐⠄⡯⡂⡂⠀⢀⠂⡇⣆⢎⢔⠠⡁⡂⢅⠔⡄⢅⢂⠌⠨⢀⠱⣫⡊⡳⢽⠢⡅⡮⡳⡏⠌⠐⡀⠄⠂⠐⡈⠀⠅⡈⠄⠨⢀⠈⠄⠅⡁⢂⠠⠈⠀⠀⢁⠅⢑⢹⠄⠐⠀⠄⢁⠐⢀⠁⡈⠀⡐⠀⠄⠡\r\n⠀⠠⠁⠀⢀⠂⡀⢌⢪⢚⡜⠄⠠⠀⠠⠑⡕⣽⣣⡇⡗⡜⡦⡳⡘⢌⢎⢎⢎⠂⠄⠃⣇⢣⠂⢮⠏⠢⠯⠏⡊⠀⠠⠨⠀⢂⠐⢈⢐⠠⠨⢐⠐⢈⠀⢂⠐⢀⠀⡀⠀⠀⡂⢌⠢⢸⠠⠁⠀⢐⠀⡐⠀⠄⠠⠀⠄⠂⠠⠁\r\n⠈⠐⡀⠈⡀⠄⢀⠰⣹⢨⢮⠡⠀⠂⠀⢁⠊⡪⡳⡡⠣⡑⢌⠎⢌⠢⡑⠌⠢⠡⢁⠂⢪⢪⢪⢎⡪⡺⠨⠀⠀⠈⠠⠀⠅⠂⢀⠂⢂⠨⠐⠠⢈⠠⠐⠀⢂⠐⠠⠀⠀⠐⢠⢱⠨⠰⠅⠂⠁⠠⠀⡐⠈⡀⠐⠀⠄⢈⠐⠈\r\n⠀⠁⠀⠁⠀⠄⠂⢨⡺⠬⡹⠀⠐⠀⠀⡀⡐⠈⢐⠈⡐⢈⠢⠑⠁⠂⠂⠁⠈⠀⠁⢀⠈⡆⡇⡇⠂⡠⠡⠑⠈⠀⠄⠐⢀⠡⠀⠌⠀⠄⠂⠂⠠⠀⠐⠈⢀⠠⠀⠀⠀⠐⢘⢜⠅⢅⢵⠁⠄⠀⡁⢀⠂⠠⠈⢀⠐⠀⠄⢈\r\n⠀⠐⠀⡀⠐⠀⠂⢸⠨⢱⠨⠐⠈⠀⠀⢀⠀⠁⠂⠀⠄⠀⡀⠠⠀⠂⠀⠄⠀⠈⠠⠀⠐⣿⡢⠪⡰⡱⣣⠳⡐⠅⡀⡂⠄⠂⠀⠀⠀⠀⠀⠀⠀⠀⠁⠈⠀⠀⠀⢀⠀⠈⠠⡃⡁⢐⠊⠄⢂⠠⠐⠀⠄⠁⠄⠀⡐⠀⠂⠠\r\n⠀⡈⠀⠀⢀⠁⡀⢸⠈⣐⠌⢀⠀⠁⢀⠐⢀⠁⢈⠀⠄⠂⠀⠄⠀⠀⠄⠀⠠⠈⡀⠄⠁⣿⣿⣮⡈⠏⠢⡁⢂⠅⠂⡠⢊⠄⠀⠀⠀⠀⠀⠀⡀⠄⠀⢀⠀⠄⠈⠀⠀⢀⠁⠆⠐⠨⠅⠁⠠⠀⠀⠂⢈⠀⠂⠀⠄⠂⠁⠐\r\n⠀⠠⠐⠈⠀⡀⠀⡐⡁⠔⠄⢀⠀⠀⠄⠐⠀⠄⠀⠄⠠⠐⠀⠄⠂⠀⢀⠀⠂⠠⠀⠠⢀⢹⣷⣿⣿⢶⠠⠠⠄⢄⢂⠢⠡⠀⠀⠀⠈⠀⠀⠁⠀⠀⠀⠀⠀⠀⡀⠀⠄⠀⠄⡃⠁⣐⠁⠀⠡⠀⢁⠈⠀⠄⠁⢀⠐⠀⡁⢈\r\n⠀⠄⠀⠀⠐⠀⠠⢐⠀⠭⠀⠀⠀⢀⠁⢈⠀⠂⠐⠀⠄⠀⠂⠠⠀⠀⡀⠀⠁⠀⠌⠀⠄⠨⣿⡗⠋⠀⠀⡂⠀⠀⠑⢌⠪⡀⠀⠄⠂⠀⠀⠀⠀⠀⠄⠈⠀⠂⠀⠀⡀⠀⡀⠨⠀⠢⠐⠈⠐⠈⢀⠀⠂⠐⠈⠀⠀⠄⠐⢀\r\n⠀⠠⠀⠁⢈⠀⠄⠐⡀⢨⠀⠀⡀⠂⠀⠄⠀⡁⠀⡁⢀⠈⢀⠂⠀⡀⠀⡈⢀⠁⠀⠂⡀⠂⢏⢠⡥⣌⡄⠄⠀⠠⠀⠌⡨⠂⠀⠀⠀⠀⠈⠀⠀⠁⠀⠠⠐⠀⠀⠄⠀⠀⠀⠀⠀⢍⠀⠀⠡⠐⠀⢀⠈⠄⠂⠈⠠⠐⠈⡀\r\n⠐⠀⠀⠄⠠⠀⠄⠐⠠⠐⡂⢀⠐⠈⠀⠄⠂⠀⠠⠀⡀⠄⠠⠐⠀⠀⠀⠄⢀⠀⡁⠠⠀⠐⣹⢿⠯⡳⠁⠀⡀⠈⠌⠨⡠⡁⢀⠐⠈⠀⠀⠁⠀⠈⢀⠠⠀⠐⠀⠀⠄⠁⠀⢀⠁⠀⠀⠠⠁⠐⠈⠀⠠⠐⢀⠐⢀⠐⠀⠐\r\n⢀⠐⠀⠀⠐⡀⠠⠀⠅⠨⠄⠄⠂⡀⠁⡀⠄⠈⠀⠄⠀⠠⠀⠂⠐⠈⠀⠀⠂⢀⠠⠀⠂⠀⢿⠝⡰⠁⠀⠂⠀⢀⠡⠡⣯⢇⠀⠀⢀⠠⠈⠀⠀⡈⠀⠀⠀⠄⠀⠄⠀⢀⠐⠀⠀⠀⠁⠀⡁⠐⠀⢁⠀⠠⠀⠠⠀⠄⠂⠁\r\n⠀⠀⢀⠈⠀⠄⠀⠠⢈⠠⠀⡀⠄⠀⠀⡀⠀⠐⠀⠀⠁⠄⠂⠈⠠⠐⠀⠁⡈⠀⡀⠄⠈⠀⠏⡢⣝⠀⡁⠄⠁⠀⠄⣹⣽⢅⠀⠐⠀⠀⡀⠄⠀⠀⣀⣐⠤⠀⠀⠀⢀⠀⠀⠀⠠⠈⠀⠄⠀⠄⠁⠠⠀⠅⢀⠂⠁⠠⠀⠐\r\n⠂⡀⠀⡀⠐⠀⡈⠄⠂⠀⠄⢀⠠⠀⠂⠀⠀⠀⢀⠈⢀⠠⠀⢁⠠⠀⠐⢀⠠⠀⠄⢀⠈⢀⢑⢮⡃⠠⠀⠄⠐⠀⠂⣷⣻⡠⠀⠀⠂⠁⠀⠀⢴⠹⢀⠂⠕⠀⠀⠂⠀⠀⠠⠈⢀⠐⠈⢀⠐⠀⡈⠠⠐⠈⠀⠈⠈⡀⠄⠀\r\n⡁⠄⠀⠀⠀⡁⠠⠐⠀⢁⠠⠀⢀⠠⠀⠀⡀⠂⠀⠀⠀⢀⠠⠀⠠⠀⠁⠀⡀⠄⠂⠀⡀⠄⢫⢳⡃⠀⠄⠀⠠⠀⢘⣾⡗⠕⡀⠁⡀⠐⠈⠀⠂⠀⠀⠀⠀⠀⠀⠀⠀⠐⠀⠂⠠⠐⠈⠀⠀⠄⠀⠀⠀⠐⠈⠀⢁⠀⠀⠀\r\n⠀⠄⢁⢀⠁⠄⠂⠐⠈⠀⠀⢀⠀⠀⠀⠄⠀⠀⠀⡀⠁⠀⠀⠠⠀⠐⠈⠀⠀⡀⠄⠂⠀⢀⢞⢹⠀⠁⠠⠈⢀⠠⢸⢷⢉⠄⣆⠀⢀⠀⠂⠀⠐⠈⠀⠀⠂⠀⠐⠀⠀⠂⠁⠐⢀⠐⢀⠈⠠⠀⠐⠈⠀⠂⠀⠂⠠⠈⠀⠐\r\n⠀⠀⠠⠀⠐⠀⠂⠐⠀⠈⠀⢀⠀⠀⠁⠀⠀⠀⠀⠀⢀⠈⠀⠠⠐⠀⠐⠈⠀⠀⡀⠠⠐⠐⡕⡷⠁⠈⠀⠄⢀⠀⣾⣻⢘⠌⡲⠀⠀⡀⠄⠀⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠂⠐⠀⠀⠀⡀⠄⠐⠀⠂⠀⠂⠐⠀⠐⠈⠀⠀\r\n⠈⠀⠂⠐⠈⢀⠂⠁⠠⠁⠐⠀⡀⠄⠂⠠⠀⣀⠄⠁⠀⢀⡰⣜⢽⠹⠹⠝⡝⡖⠠⢀⠀⠂⡀⠍⠀⠈⠀⠐⠀⠀⡃⢐⣀⢦⢫⠂⠁⠀⣀⢔⡴⡢⠠⡂⠈⠀⢀⣐⣀⣂⡠⠀⠂⠈⠀⡀⠠⠐⠀⠈⠀⠄⠂⠀⠀⠀⠐⠈\r\n⠐⠈⠀⠂⠁⡀⠄⠈⡀⠐⠈⠀⡀⠠⢠⣶⡟⠩⡉⢤⢲⢳⢙⠊⠙⠙⠝⡙⡒⠖⠈⡀⠌⡀⠄⣕⠠⠈⠀⠄⠂⢀⠐⠨⠠⠁⠄⣢⢺⠹⠘⢀⢦⢓⠙⡀⠡⠑⠑⡐⡨⡙⢽⡳⣄⠀⠁⠀⠀⢀⠀⠁⠀⠀⠀⠀⠐⠀⠠⠀\r\n⠂⠈⠀⠠⠀⢀⠀⠄⠀⢀⠁⠂⢀⠠⠀⡌⠠⢀⠠⠀⡁⠄⠠⠐⠈⢀⠀⡁⠄⠂⠂⠚⠒⠵⡓⡳⢝⢪⡋⡍⣊⠕⠗⡳⠲⠞⠦⠤⠬⡤⡭⣄⢁⠠⠐⠀⠠⠀⠄⠠⢀⠈⡀⠠⠀⠂⡀⠂⠐⡀⠄⠂⠁⠈⡀⠀⡁⠐⠈⠠\r\n⠀⡀⡀⡀⠠⠐⢀⢀⠀⢂⠠⠀⠄⠠⠱⣝⠔⠠⠀⠌⡐⡡⠨⠠⢈⠠⠀⠄⡀⠂⠐⢀⠁⠐⡀⠠⠀⠠⠀⠠⠀⠄⠄⠠⢀⠠⠀⡀⠁⡁⠅⠂⠢⠤⡢⡌⠄⠂⠐⠀⠄⠠⠐⢈⠈⢀⠀⠈⠀⠀⡀⠄⠈⠀⡀⠄⠀⡀⠂⠐\r\n⢢⡠⣠⡠⣐⢄⢄⢄⢄⢄⢄⢄⢄⢄⡑⡑⢌⢢⠠⡨⠠⡂⢅⠌⡄⢄⠌⡄⢄⠌⢄⠄⠄⠅⢎⢎⢂⠄⠄⢄⠠⣀⢌⣊⠢⡢⡑⠠⡐⠠⠠⡁⠅⡐⠠⠠⡐⢠⠠⠡⠠⡂⠌⢔⠨⡀⢄⠄⡅⢄⠄⡄⢄⠢⠠⡠⢠⠠⢄⠢\r\n⠁⠈⠐⠈⠈⠈⠈⠈⠈⠐⠁⠌⠐⠐⠈⠈⠄⠡⠈⠐⠁⠌⠠⠁⠌⠀⠁⠂⠁⠌⠐⠈⠌⠨⠐⠀⠂⠨⠈⠠⠁⠂⠁⠂⠁⠂⠈⠂⠂⠡⠁⠄⠡⠀⠅⠡⠐⠠⠈⠈⠐⠀⠑⠐⠐⠐⠐⠀⠂⠐⠐⠈⠠⠁⠅⠂⠁⠌⠐⠈\r\n⠀⠂⠀⠐⠀⠐⠀⠈⠀⠐⠀⠀⢀⠀⠠⠀⠀⠀⡀⠄⠀⠀⠀⠀⠀⠀⠂⠀⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠂⠀⠂⠀⠠⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⠀⠐⠀⠀⠀⠀⢀⠀⠠⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀⢀\r\n⠀⠀⠈⠀⠀⠀⠂⠈⠀⠀⡀⠈⠀⠀⠀⠀⠀⠁⠀⠀⠀⠈⠀⠈⠀⠀⡀⠀⠁⠀⠀⠀⠀⠂⠀⠈⠀⠈⠀⠀⠁⠀⠁⠀⠀⡀⠀⡀⠀⠀⠀⠂⠈⠀⠀⠂⠀⠂⠀⠀⡀⠀⠀⠀⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁⠀⠈⠀⠀");
             Console.WriteLine("\n\nYou wake up to hushed whispers and the faint sound of footsteps pacing nearby.\n" +
 "The air is thick with cigar smoke and the sharp sting of expensive cologne fills your lungs.\n" +
 "As your vision clears, a heavy shadow looms over you — the unmistakable silhouette of Don Corleone himself.\n\n" +
@@ -85,14 +123,14 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             Console.ReadKey();
         }
         // --------------------------- GAME OVER SCREEN -------------------------------- \\
-        static void GAMEOVER()
+        static void GAMEOVER(string ending)
         {
             Console.Clear();
             Console.ForegroundColor = ConsoleColor.DarkRed;
             Console.WriteLine("\r\n\r\n/██████╗//█████╗/███╗///███╗███████╗/////██████╗/██╗///██╗███████╗██████╗/\r\n██╔════╝/██╔══██╗████╗/████║██╔════╝////██╔═══██╗██║///██║██╔════╝██╔══██╗\r\n██║//███╗███████║██╔████╔██║█████╗//////██║///██║██║///██║█████╗//██████╔╝\r\n██║///██║██╔══██║██║╚██╔╝██║██╔══╝//////██║///██║╚██╗/██╔╝██╔══╝//██╔══██╗\r\n╚██████╔╝██║//██║██║/╚═╝/██║███████╗////╚██████╔╝/╚████╔╝/███████╗██║//██║\r\n/╚═════╝/╚═╝//╚═╝╚═╝/////╚═╝╚══════╝/////╚═════╝///╚═══╝//╚══════╝╚═╝//╚═╝\r\n//////////////////////////////////////////////////////////////////////////\r\n██╗///██╗/██████╗/██╗///██╗////██╗//////██████╗/███████╗███████╗////██╗///\r\n╚██╗/██╔╝██╔═══██╗██║///██║////██║/////██╔═══██╗██╔════╝██╔════╝////██║///\r\n/╚████╔╝/██║///██║██║///██║////██║/////██║///██║███████╗█████╗//////██║///\r\n//╚██╔╝//██║///██║██║///██║////██║/////██║///██║╚════██║██╔══╝//////╚═╝///\r\n///██║///╚██████╔╝╚██████╔╝////███████╗╚██████╔╝███████║███████╗////██╗///\r\n///╚═╝////╚═════╝//╚═════╝/////╚══════╝/╚═════╝/╚══════╝╚══════╝////╚═╝///\r\n\r\n");
             Console.ForegroundColor = ConsoleColor.Gray;
-            Console.WriteLine("\n\n",ending);
-            Console.WriteLine($"It was Day {14-DaysLeft+1} and you still had £{Debt} to pay off");
+            Console.WriteLine("\n\n", ending);
+            Console.WriteLine($"It was Day {14 - DaysLeft + 1} and you still had £{Debt} to pay off");
             Console.ReadKey();
         }
         // --------------------------- GAME TITLE SCREEN -------------------------------- \\
@@ -136,12 +174,12 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             Console.WriteLine("input the name of your character:");
             CharName = Console.ReadLine();
             Console.WriteLine();
-            
+
         }
         // --------------------------- DAYS LEFT, DAY OF WEEK, DEBT TO EARN & END OF DAY SCRIPT -------------------------------- \\
         static void DayCounter()
         {
-            Console.WriteLine($"Day {14 - DaysLeft + 1}\n{DayOfTheWeek[14-DaysLeft]}\n you have {DaysLeft} Days left to earn £{Debt}");
+            Console.WriteLine($"Day {14 - DaysLeft + 1}\n{DayOfTheWeek[14 - DaysLeft]}\nyou have {DaysLeft} Days left to earn £{Debt}");
             Console.ReadKey();
         }
         static void EndOfDay()
@@ -149,8 +187,12 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             Console.Clear();
             Console.WriteLine("Youre out of actions for today.");
             DaysLeft--;
-            Actions = 4;
+            Actions = 6;
+            SlotsActions = 30;
+            RouletteActions = 15;
+            DayCounter();
             Console.ReadKey();
+            MainChoiceMenu();
         }
         // --------------------------- EMPLOYMENT AGENCY SELECTION -------------------------------- \\
         static void Employment()
@@ -182,7 +224,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                 Console.Clear();
 
             }
-                            //--------------------------------------------- NEED TO FINISH EMPLOYMENT AGENCY
+            //--------------------------------------------- NEED TO FINISH EMPLOYMENT AGENCY
             Console.ReadKey();
         }
         // --------------------------- HOUSEKEEPER JOB -------------------------------- \\
@@ -196,18 +238,20 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             {
                 Console.WriteLine("come back once you have cleaned 5 houses");
             }
-            
+
         }
         // --------------------------- SLOT MACHINE -------------------------------- \\
         static void Slots()
         {
             Console.WriteLine("Welcome to the slot machine, how much would you like to spend?");
             int bet = int.Parse(Console.ReadLine());
-            if (bet > Money || SlotsPerDay > 0)
+            if (bet > Money || SlotsActions <= 0)
             {
                 Console.WriteLine("sorry you cannot bet what you dont have! OR you are out of spins today, Come back tomorrow");
+                Console.ReadKey();
+                MainChoiceMenu();
             }
-            else if (bet <= Money && SlotsPerDay > 0)
+            else if (bet <= Money && SlotsActions > 0)
             {
                 bool playingSlots = true;
                 string[] s = { "🍒", "💎", "7" };
@@ -220,10 +264,14 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                     Console.WriteLine($"| {a} | {b} | {c} |");
                     if (a == b && b == c) { Money += bet * val[Array.IndexOf(s, a)]; Console.WriteLine("🎉 JACKPOT!"); }
                     else Money -= bet;
-                    if (bet > Money || SlotsPerDay <= 0)
+                    SlotsActions--;
+                    if (bet > Money || SlotsActions <= 0)
                     {
                         Console.WriteLine("Looks like you are out of luck, try again soon!");
+                        Console.ReadKey();
                         playingSlots = false;
+
+
                     }
                     Console.WriteLine($"Balance: £{Money}");
                     Console.WriteLine("would you like to contimue or exit? (enter to continue, x to exit)");
@@ -233,6 +281,8 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                         playingSlots = false;
                     }
                 }
+                MainChoiceMenu();
+
 
             }
         }
@@ -241,7 +291,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
         {
             Console.WriteLine("Welcome to Roulette! How much would you like to bet?");
             int bet = int.Parse(Console.ReadLine());
-            if (bet > Money || SlotsPerDay <= 0)
+            if (bet > Money || RouletteActions <= 0)
             {
                 Console.WriteLine("Sorry, you cannot bet what you don't have!");
                 return;
@@ -260,6 +310,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                 string winningColor = colors[roulette.Next(colors.Length)];
 
                 Console.WriteLine($"The wheel spins... and lands on {winningColor} {winningNumber}!");
+                RouletteActions--;
 
                 if (int.TryParse(choice, out int chosenNum)) // Number bet
                 {
@@ -288,6 +339,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                 if (Money <= 0)
                 {
                     Console.WriteLine("Looks like you’re out of money. Better luck next time!");
+                    Console.ReadKey();
                     playingRoulette = false;
                     break;
                 }
@@ -297,6 +349,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                 string cont = Console.ReadLine().ToLower();
                 if (cont == "x") playingRoulette = false;
             }
+            MainChoiceMenu();
         }
         // --------------------------- ALLEYWAY INTERACTIONS -------------------------------- \\
         static void Alley()
@@ -342,9 +395,8 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                                     if (PunchStr == 0)
                                     {
                                         Console.WriteLine("you throw a feeble punch at Zealot John, He swiftly pulls out a sacrificial dagger and slices you across the neck.");
-                                        ending = "You got sliced by Zealot john";
                                         Console.ReadKey();
-                                        GAMEOVER();
+                                        GAMEOVER("You got sliced by Zealot john");
                                     }
                                     if (PunchStr == 1)
                                     {
@@ -362,7 +414,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                                         Console.ReadKey();
                                     }
                                     break;
-                                    
+
                             }
                             break;
                         case "c":
@@ -405,10 +457,10 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                                         }
                                         break;
                                     case "b":
-                                        Console.WriteLine("I can get you an all access ID for the bank, But itll cost £200");
+                                        Console.WriteLine("I can get you an all access ID for the bank, But itll cost £200, Itll also double as an ID you can use as your legal ID");
                                         if (Money < 200)
                                         {
-                                            Console.WriteLine("You dont Have that much though");
+                                            Console.WriteLine("You dont Have that much though.");
                                         }
                                         else
                                         {
@@ -424,7 +476,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                             }
                             else
                             {
-                                if (CookingDOCUMENTS == true && 14 - DaysLeft +1 == DayStartedDOCUMENTS + 1)
+                                if (CookingDOCUMENTS == true && 14 - DaysLeft + 1 == DayStartedDOCUMENTS + 1)
                                 {
                                     Console.WriteLine("I have your employment Documents for you");
                                     Inventory("Forged Employment Documents");
@@ -468,18 +520,232 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                     break;
             }
         }
+        // --------------------------- BANK INTERACTIONS -------------------------------- \\
+        static void Bank()
+        {
+            Console.WriteLine("You walk over to the bank and you get greeted by a very drowsy cashier, it seems like there is noone else about\n(a) balance check\n(b) withdrawl\n(c) deposit");
+            string BankActions = Console.ReadLine();
+            switch (BankActions)
+            {
+                case "a":
+                    Console.WriteLine($"Bank balance: £{BankBal}");
+                    Console.ReadKey();
+                    break;
+                case "b":
+                    Console.WriteLine($"How much would you like to withdraw, you have £{BankBal}:");
+                    double withdraw = double.Parse(Console.ReadLine());
+                    if (withdraw > BankBal)
+                    {
+                        Console.WriteLine("You cant withdraw what you dont have");
+                        Console.ReadKey();
+                    }
+                    else
+                    {
+                        Money += withdraw;
+                        BankBal -= withdraw;
+                        Console.WriteLine($"Withdrawn £{withdraw}, you now have £{BankBal} in your account");
+                        Console.ReadKey();
+
+                    }
+                    break;
+                case "c":
+                    Console.WriteLine("How much would you like to deposit");
+                    double deposit = double.Parse(Console.ReadLine());
+                    if (deposit > Money)
+                    {
+                        Console.WriteLine("You cant deposit what you dont have");
+                        Console.ReadKey();
+                    }
+                    else
+                    {
+                        Console.WriteLine($"Deposited £{deposit}");
+                        Money -= deposit;
+                        BankBal += deposit;
+                        Console.ReadKey();
+                    }
+                    break;
+
+
+            }
+            Actions--;
+            MainChoiceMenu();
+        }
         // --------------------------- CULT INITIATION -------------------------------- \\
         // ---------------------------  NOT FINISHED   -------------------------------- \\
         static void CultInintation()
         {
 
         }
+        // --------------------------- PAWN SHOP INTERACTIONS -------------------------------- \\
+        static void PawnShop()
+        {
+            Console.WriteLine("You walk into the pawn shop, the owner greets you warmly\n(a) Sell items\n(b) Buy items\n(c) Leave");
+            string pawnchoice = Console.ReadLine().ToLower();
+            switch (pawnchoice)
+            {
+                case "a":
+                    Console.WriteLine("What would you like to sell? (type 'list' to see your inventory)");
+                    string sellitem = Console.ReadLine();
+                    if (sellitem == "list")
+                    {
+                        Inventory("listinv");
+                        Console.ReadKey();
+                        PawnShop();
+                    }
+                    else
+                    {
+                        // inventory is case-insensitive now, so this check will match input regardless of case
+                        if (inventory.ContainsKey(sellitem) && inventory[sellitem] > 0)
+                        {
+                            Console.WriteLine($"How many {sellitem} would you like to sell?");
+                            int quantity = int.Parse(Console.ReadLine());
+                            if (quantity <= inventory[sellitem])
+                            {
+                                // Look up the unit price from the centralized itemSellValues dictionary
+                                if (!itemSellValues.TryGetValue(sellitem, out int unitPrice))
+                                {
+                                    Console.WriteLine($"The pawn shop doesn't recognize \"{sellitem}\" and won't buy it.");
+                                    Console.ReadKey();
+                                    PawnShop();
+                                }
+                                else
+                                {
+                                    int sellprice = quantity * unitPrice;
+                                    Money += sellprice;
+                                    inventory[sellitem] -= quantity;
+                                    if (inventory[sellitem] <= 0) inventory.Remove(sellitem);
+                                    Console.WriteLine($"Sold {quantity}x {sellitem} for £{sellprice}. You now have £{Money}.");
+                                    Console.ReadKey();
+                                    PawnShop();
+                                }
+                            }
+                            else
+                            {
+                                Console.WriteLine("You don't have that many to sell.");
+                                Console.ReadKey();
+                                PawnShop();
+                            }
+                        }
+                        else
+                        {
+                            Console.WriteLine("You don't have that item.");
+                            Console.ReadKey();
+                            PawnShop();
+                        }
+                    }
+                    break;
+                case "b":
+                    Console.WriteLine("The shop is currently out of items to buy.");
+                    Console.ReadKey();
+                    PawnShop();
+                    break;
+                case "c":
+                    MainChoiceMenu();
+                    break;
+            }
+        }
+
         // --------------------------- ENDING 1 PAY THE DON -------------------------------- \\
         // ---------------------------     NOT FINISHED     -------------------------------- \\
         static void Ending1PayDon()
         {
+            Console.WriteLine($"You are ushered inside by the Don's Goons.\nOnce again, you sit infront of the Don\nDon Corleone: *So {CharName}, I hear you have the money, i must say i am pleasantly surprised, i didn't think you'd do it*");
+            Console.WriteLine("-£10000");
+            Money -= 10000;
+            Console.WriteLine($"You Beat the game with: £{Money} and {DaysLeft} Days left.");
+            Console.ReadKey();
 
         }
+
+        static void Ending2EscapeToScotland()
+        {
+            Console.WriteLine("You arrive in Scotland, the air is fresh and crisp compared to the smoggy city you left behind.\nAs you step off the train, you feel a weight lift off your shoulders.\nYou made it out, you are free from the Don's grasp.\nYou look around at the rolling hills and serene lochs, a small smile forms on your face as you contemplate your new life ahead.\nCongratulations, you have successfully escaped to Scotland!");
+            Console.WriteLine($"You Beat the game with: £{Money} and {DaysLeft} Days left.");
+            Console.ReadKey();
+        }
+        // --------------------------- JUNKYARD INTERACTIONS -------------------------------- \\
+        static void JunkYard()
+        {
+            Console.WriteLine("You walk into the junkyard, its filled with old cars and scrap metal\n  (a) Scavange for scrap\n  (b) leave");
+            string junkchoice = Console.ReadLine().ToLower();
+            switch (junkchoice)
+            {
+                case "a":
+                    Random scrapfind = new Random();
+                    int whatyoufind = scrapfind.Next(1, 9);
+                    switch (whatyoufind)
+                    {
+                        case 1: // radio found
+                            Console.WriteLine("You scavenge the junkyard and find an old radio");
+                            Inventory("Radio");
+                            break;
+                        case 2: // vase found
+                            Console.WriteLine("You scavenge the junkyard and find an old vase");
+                            Inventory("Vase");
+                            break;
+                        case 3: // old watch found
+                            Console.WriteLine("You scavenge the junkyard and find an old wristwatch");
+                            Inventory("Wristwatch");
+                            break;
+                        case 4: // gold coin found
+                            Console.WriteLine("You scavenge the junkyard and find a shiny gold coin");
+                            Inventory("Gold Coin" ,scrapfind.Next(1,3));
+                            break;
+                        case 5: // gun found
+                            Console.WriteLine("You scavenge the junkyard and find an old pistol");
+                            Inventory("Pistol");
+                            break;
+                        case 6: // gas can found
+                            Console.WriteLine("You scavenge the junkyard and find an old gas can");
+                            Inventory("Gas Can");
+                            break;
+                        case 7: // scrap found
+                            Console.WriteLine("You scavenge the junkyard and find some scrap metal");
+                            Inventory("Scrap Metal", scrapfind.Next(1,10));
+                            break;
+                        case 8: // nothing found
+                            Console.WriteLine("You scavenge the junkyard but find nothing of value");
+                            Console.ReadKey();
+                            JunkYard();
+                            break;
+                    }
+                    if (whatyoufind != 8)
+                    {
+                        Console.WriteLine("You had a very productive time at the junk yard");
+                    }
+                    Actions--;
+                    Console.ReadKey();
+                    JunkYard();
+                    break;
+                case "b":
+                    MainChoiceMenu();
+                    break;
+            }
+        }
+        static void DumbChoice()
+        {
+            Money -= 258;
+            Console.WriteLine("- £258");
+            Console.WriteLine("*You insert your ID*");
+            Console.WriteLine("You pull out your ticket and swiftly board the train...");
+            System.Threading.Thread.Sleep(20);
+            Console.WriteLine("the train departs..");
+            System.Threading.Thread.Sleep(200);
+            Console.WriteLine($"after a long journey you arrive in scotland\nas you step off the train you hear a familiar voice *ayy {CharName} forget about our little deal?*");
+            GAMEOVER("You Really tried to escape with your own ID?\nThe mafia have eyes everywhere...");
+        }
+        static void GoodChoice()
+        {
+            Money -= 258;
+            Console.WriteLine("- £258");
+            Console.WriteLine("*You insert the forged ID*");
+            Console.WriteLine("You pull out your ticket and swiftly board the train...");
+            System.Threading.Thread.Sleep(20);
+            Console.WriteLine("the train departs..");
+            System.Threading.Thread.Sleep(200);
+            Ending2EscapeToScotland();
+        }
+
 
         // --------------------------- MAIN CHOICE MENU (WHERE TO GO) -------------------------------- \\
         static void MainChoiceMenu()
@@ -487,11 +753,11 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
             Console.WriteLine("You look around to see whats' in your surroundings, you see:\n  (a) The Employment agency\n  (b) The Casino\n  (c) Some sketchy alleyways \n  (d) The Bank");
             if (Explored)
             {
-                Console.WriteLine("(e) Pawn shop\n(f) Junkyard\n(g) train station\n Where would you like to go?");
+                Console.WriteLine("  (e) Pawn shop\n  (f) Junkyard\n  (g) train station\nWhere would you like to go?");
             }
             else
             {
-                Console.WriteLine("Or(e) would you like to explore the town ?\n Where would you like to go?");;
+                Console.WriteLine("Or(e) would you like to explore the town ?\n Where would you like to go?"); ;
             }
             string Where2Go = Console.ReadLine().ToLower();
             switch (Where2Go)
@@ -525,48 +791,70 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                     Alley();
                     break;
                 case "d":
-                    Console.WriteLine("You walk over to the bank and you get greeted by a very drowsy cashier, it seems like there is noone else about\n(a) balance check\n(b) withdrawl\n(c) deposit");
-                    string BankActions = Console.ReadLine();
-                    switch (BankActions)
+                    Bank();
+                    break;
+                case "e":
+                    if (Explored)
                     {
-                        case "a":
-                            Console.WriteLine($"Bank balance: £{BankBal}");
-                            Console.ReadKey();
-                            break;
-                        case "b":
-                            Console.WriteLine($"How much would you like to withdraw, you have £{BankBal}:");
-                            double withdraw = double.Parse( Console.ReadLine());
-                            if (withdraw > BankBal)
-                            {
-                                Console.WriteLine("You cant withdraw what you dont have");
-                            }
-                            else
-                            {
-                                Console.WriteLine($"Withdrawn £{withdraw}, you now have £{BankBal} in your account");
-                                Money += withdraw;
-                                BankBal -= withdraw;
-                                Console.ReadKey();
-
-                            }
-                            break;
-                        case "c":
-                            Console.WriteLine("How much would you like to deposit");
-                            double deposit = double.Parse( Console.ReadLine());
-                            if (deposit > Money)
-                            {
-                                Console.WriteLine("You cant deposit what you dont have");
-                                Console.ReadKey();
-                            }
-                            else
-                            {
-                                Console.WriteLine($"Deposited £{deposit}");
-                                Money -= deposit;
-                                BankBal += deposit;
-                                Console.ReadKey();
-                            }
-                            break;
+                        PawnShop();
+                    }
+                    else
+                    {
+                        Console.Clear();
+                        Console.WriteLine("You decide to explore the town, walking down a few side streets and alleys you come across a small pawn shop, a junkyard and a train station");
+                        Explored = true;
+                        Console.ReadKey();
+                        MainChoiceMenu();
                     }
                     break;
+                case "f":
+                    JunkYard();
+                    break;
+                case "g":
+                    if (DayOfTheWeek[WeekDay] == "wednesday")
+                    {
+                        Console.WriteLine("You walk over to the train station, *Purchase express ticket to scotland (Y/N)*");
+                        string trainchoice = Console.ReadLine().ToLower();
+                        if (trainchoice == "y")
+                        {
+                            if (Money < 258)
+                            {
+                                Console.WriteLine("You dont have enough money to buy the ticket");
+                                Console.ReadKey();
+                            }
+                            else
+                            {
+                                Console.WriteLine("Insert ID:");
+                                Console.ReadKey();
+                                if (inventory.ContainsKey("Forged Bank ID"))
+                                {
+                                    Console.WriteLine("(a) your ID\n(b) Forged ID");
+                                    string idchoice = Console.ReadLine().ToLower();
+                                    if (idchoice == "a")
+                                    {
+                                        DumbChoice();
+                                    }
+                                    else if (idchoice == "b")
+                                    {
+                                        GoodChoice();
+                                    }
+                                }
+                                else
+                                {
+                                    DumbChoice();
+                                }
+                            }
+                        }
+                        Console.ReadKey();
+                    }
+                    else
+                    {
+                        Console.WriteLine("you walk over to the train station, you see the only train running this week is the wednesday train to scotland.\nFor £258 you can get an express ticket, \n*Maybe you can escape your debt in scotland*");
+                        Console.ReadKey();
+                    }
+
+                    break;
+
             }
         }
 
