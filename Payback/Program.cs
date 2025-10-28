@@ -73,8 +73,14 @@ namespace Payback
         public static Dictionary<string, int> itemSellValues = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             {"Gold Coin", 50},
-            {"Sacrifical Dagger", 200},
-            {"Zealot John's Pendant", 500},
+            {"Sacrifical Dagger", 100},
+            {"Zealot John's Pendant", 250},
+            {"Radio", 20},
+            {"Wristwatch", 30},
+            {"Vase", 150},
+            {"Scrap", 25},
+            {"Sneakers", 45},
+            {"Pistol", 15}
             // Add new items and prices here as you expand the game
         };
 
@@ -412,6 +418,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                                         Inventory("Sacrifical Dagger");
                                         Inventory("Zealot John's Pendant");
                                         Console.ReadKey();
+                                        Alley();
                                     }
                                     break;
 
@@ -458,6 +465,7 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                                         break;
                                     case "b":
                                         Console.WriteLine("I can get you an all access ID for the bank, But itll cost £200, Itll also double as an ID you can use as your legal ID");
+                                        Console.ReadKey();
                                         if (Money < 200)
                                         {
                                             Console.WriteLine("You dont Have that much though.");
@@ -467,8 +475,10 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                                             Money -= 200;
                                             Console.WriteLine("- £200");
                                             Console.WriteLine("Come back in 2 days and that'll be ready for you");
+                                            Console.ReadKey();
                                             DayStartedID = 14 - DaysLeft + 1;
                                             CookingID = true;
+                                            Alley();
                                         }
                                         break;
 
@@ -695,13 +705,13 @@ $"*C’mon, {CharName}, I’ll be forgiving this time. You only gotta pay back �
                             Console.WriteLine("You scavenge the junkyard and find an old pistol");
                             Inventory("Pistol");
                             break;
-                        case 6: // gas can found
-                            Console.WriteLine("You scavenge the junkyard and find an old gas can");
-                            Inventory("Gas Can");
+                        case 6: // Sneakers found
+                            Console.WriteLine("You scavenge the junkyard and find an old pair of sneakers");
+                            Inventory("Sneakers");
                             break;
                         case 7: // scrap found
                             Console.WriteLine("You scavenge the junkyard and find some scrap metal");
-                            Inventory("Scrap Metal", scrapfind.Next(1,10));
+                            Inventory("Scrap", scrapfind.Next(1,10));
                             break;
                         case 8: // nothing found
                             Console.WriteLine("You scavenge the junkyard but find nothing of value");
